@@ -61,6 +61,38 @@ def validate_record(record: dict[str, Any]) -> list[dict[str, str]]:
     return issues
 
 
+def classify_status(issues: list[dict[str, str]]) -> str:
+    """Use explicit operational meanings for the three review states.
+
+    approved: no issues; safe for the prototype export path.
+    ready_for_review: structurally complete, but a reviewer must confirm a
+        non-blocking uncertainty before export.
+    needs_review: blocked by a missing required value, invalid value, or
+        another error that prevents safe export.
+    """
+    if any(issue.get("severity") == "error" for issue in issues):
+        return "needs_review"
+    if issues:
+        return "ready_for_review"
+    return "approved"
+
+
+STATUS_INFO: dict[str, dict[str, str]] = {
+    "approved": {
+        "label": "Approved for export",
+        "description": "No validation issues found. This prototype can include the record in its export.",
+    },
+    "ready_for_review": {
+        "label": "Ready for human review",
+        "description": "The record is structurally complete, but a reviewer must confirm the flagged field before export.",
+    },
+    "needs_review": {
+        "label": "Blocked — needs human review",
+        "description": "A required field is missing, invalid, or unreadable. The record cannot proceed automatically.",
+    },
+}
+
+
 def export_record(record: dict[str, Any]) -> dict[str, Any]:
     """Flatten a validated record into a database-ready shape."""
     return {

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tools import export_record, extract_fields, validate_record
+from tools import classify_status, export_record, extract_fields, validate_record
 
 
 class CensusEntryAgent:
@@ -27,15 +27,17 @@ class CensusEntryAgent:
             audit.append({"step": step, "tool": "validate_record", "result": f"{len(issues)} issue(s) found"})
 
             blocking = [issue for issue in issues if issue["severity"] == "error"]
-            if not blocking:
-                status = "ready_for_review" if issues else "approved"
-                audit.append({"step": step, "tool": "export_record", "result": status})
-                return {"status": status, "record": export_record(record), "issues": issues, "audit": audit}
+            if not issues:
+                audit.append({"step": step, "tool": "export_record", "result": "approved"})
+                return {"status": "approved", "record": export_record(record), "issues": [], "audit": audit, "exported": True}
 
             # A production version could use an LLM or OCR re-read here. The
-            # prototype stops safely instead of guessing when errors are blocking.
-            audit.append({"step": step, "tool": "human_review_queue", "result": "Blocking issue requires review"})
-            return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit}
+            # prototype stops safely instead of guessing and makes the review
+            # reason visible before anything can be exported.
+            status = classify_status(issues)
+            result = "Blocking issue requires review" if blocking else "Non-blocking uncertainty requires confirmation before export"
+            audit.append({"step": step, "tool": "human_review_queue", "result": result})
+            return {"status": status, "record": export_record(record), "issues": issues, "audit": audit, "exported": False}
 
-        return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit}
+        return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit, "exported": False}
 

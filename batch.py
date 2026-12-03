@@ -39,7 +39,7 @@ def process_file(file_item: dict[str, Any], live_llm: bool) -> dict[str, Any]:
     mime_type = file_item.get("mime_type", "")
     data_url = file_item.get("data_url", "")
     suffix = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-    raw = decode_data_url(data_url) if data_url else b""
+    raw = decode_data_url(data_url) if data_url else str(file_item.get("text", "")).encode()
 
     if suffix in {"pdf", "png", "jpg", "jpeg"} or mime_type == "application/pdf" or mime_type.startswith("image/"):
         if not live_llm:

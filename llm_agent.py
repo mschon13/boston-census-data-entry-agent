@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from tools import export_record, extract_fields, validate_record
+from tools import classify_status, export_record, extract_fields, validate_record
 
 
 TOOLS = [
@@ -77,7 +77,7 @@ class LLMToolLoopAgent:
             input_items.extend(output_items)
             calls = [item for item in output_items if item.get("type") == "function_call"]
             if not calls:
-                return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit + [{"step": step, "tool": "llm", "result": "No tool call; routed to review"}]}
+                return {"status": "needs_review", "record": export_record(record), "issues": issues + [{"field": "document", "severity": "error", "message": "The agent did not complete a tool call."}], "audit": audit + [{"step": step, "tool": "llm", "result": "No tool call; routed to review"}], "exported": False}
 
             for call in calls:
                 name = call.get("name")
@@ -91,16 +91,16 @@ class LLMToolLoopAgent:
                     tool_result = {"issues": issues}
                 elif name == "export_record":
                     if not issues:
-                        return {"status": "approved", "record": export_record(record), "issues": [], "audit": audit}
+                        return {"status": "approved", "record": export_record(record), "issues": [], "audit": audit, "exported": True}
                     name = "human_review"
                     tool_result = {"status": "blocked", "reason": "Validation issues remain."}
                 elif name == "human_review":
-                    return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit}
+                    return {"status": classify_status(issues), "record": export_record(record), "issues": issues, "audit": audit, "exported": False}
                 else:
                     tool_result = {"error": f"Unknown tool: {name}"}
                 input_items.append({"type": "function_call_output", "call_id": call["call_id"], "output": json.dumps(tool_result)})
 
-        return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit}
+        return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit, "exported": False}
 
     def run_uploaded(self, filename: str, mime_type: str, data_url: str) -> dict[str, Any]:
         """Process a PDF or image by giving the uploaded file to the model."""
@@ -128,7 +128,7 @@ class LLMToolLoopAgent:
             input_items.extend(output_items)
             calls = [item for item in output_items if item.get("type") == "function_call"]
             if not calls:
-                return {"status": "needs_review", "record": export_record(record), "issues": issues + [{"field": "document", "severity": "review", "message": "The model did not produce a tool call."}], "audit": audit}
+                return {"status": "needs_review", "record": export_record(record), "issues": issues + [{"field": "document", "severity": "error", "message": "The model did not produce a tool call."}], "audit": audit, "exported": False}
             for call in calls:
                 name = call.get("name")
                 args = json.loads(call.get("arguments", "{}"))
@@ -141,12 +141,12 @@ class LLMToolLoopAgent:
                     tool_result = {"issues": issues}
                 elif name == "export_record":
                     if not issues:
-                        return {"status": "approved", "record": export_record(record), "issues": [], "audit": audit}
+                        return {"status": "approved", "record": export_record(record), "issues": [], "audit": audit, "exported": True}
                     tool_result = {"status": "blocked", "reason": "Validation issues remain."}
                 elif name == "human_review":
-                    return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit}
+                    return {"status": classify_status(issues), "record": export_record(record), "issues": issues, "audit": audit, "exported": False}
                 else:
                     tool_result = {"error": f"Unknown tool: {name}"}
                 input_items.append({"type": "function_call_output", "call_id": call["call_id"], "output": json.dumps(tool_result)})
-        return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit}
+        return {"status": "needs_review", "record": export_record(record), "issues": issues, "audit": audit, "exported": False}
 

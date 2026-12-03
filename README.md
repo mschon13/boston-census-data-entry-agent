@@ -11,12 +11,15 @@ Election staff may need to transcribe information from paper or digitally collec
 The app accepts a digital transcription of a census form, extracts structured fields, validates the result, and sends uncertain records to a human review queue. It uses fictional data only.
 
 - Clean records can be approved for export.
-- Missing or uncertain information is flagged for review.
+- Records with non-blocking uncertainty are labeled **ready for human review**; records with missing, invalid, or unreadable required information are labeled **blocked — needs human review**.
+- The results page highlights the exact field requiring attention, including the resident number and field name.
 - Invalid dates and other blocking errors are not silently accepted.
 - An audit trail records which tools the agent used and why.
 - Approved records can be exported in a database-ready structure.
 
 The app also supports selecting multiple files at once. It processes each file independently, preserves the source filename, summarizes which records need review, and creates one consolidated `boston_census_master.csv` export. The export is a prototype database-ready file; it does not directly connect to or upload into a government database.
+
+The home page includes one-click fictional sample buttons and a sample-batch button, so classmates can test the workflow without preparing files or installing Python. The sample batch displays the exact review focus for each file.
 
 The browser accepts `.txt`, `.csv`, and `.json` files without an API call. With live OpenAI mode enabled, it can also send `.pdf`, `.png`, `.jpg`, and `.jpeg` uploads to the model for document/image extraction. Blurry, handwritten, or incomplete forms are routed to human review rather than guessed.
 
@@ -28,6 +31,10 @@ python app.py
 
 Open http://localhost:8000 in a browser. The core prototype uses only Python's standard library.
 
+## Optional hosted demo
+
+The repository includes `render.yaml` for deployment on Render. Connect the GitHub repository to Render as a Web Service; Render will run `pip install -r requirements.txt` and `python app.py`. The app reads the hosting platform's `PORT` variable and binds to the required public interface. Use fictional sample records for a classroom demo and do not add API keys or real resident information to the repository.
+
 ## Agent design
 
 The project follows Simon Willison's definition: “An LLM agent runs tools in a loop to achieve a goal.”
@@ -36,7 +43,7 @@ The project follows Simon Willison's definition: “An LLM agent runs tools in a
 
 **Tools:** File-type inspection, field extraction, validation, duplicate checking, human-review routing, batch processing, and master-record export.
 
-**Loop:** Extract → validate → decide whether to approve or route to review → export only safe records.
+**Loop:** Extract → validate → classify as approved, ready for human review, or blocked → export only records that pass validation or have been approved by a reviewer.
 
 **Human control:** The system is designed to abstain when information is missing, ambiguous, or invalid. It does not write to a production government database.
 
@@ -83,6 +90,8 @@ The included three-form test set produced these results:
 
 The basic extraction completeness score was 100% for the fields present in the test set. This is a small demonstration, not evidence that the system is ready for production use.
 
+The evaluation also checks the status distinction and field localization: FORM-001 must be approved, FORM-002 must be marked ready for human review with `resident_2.date_of_birth` identified, and FORM-003 must be blocked with `resident_1.date_of_birth` identified.
+
 The live OpenAI agent was also tested on all three forms. It approved FORM-001 and routed FORM-002 and FORM-003 to human review, demonstrating that the model can use the extraction, validation, and export tools while respecting the safety rule against approving questionable records.
 
 The live agent also successfully processed the included fictional FORM-001 as both a PNG image and a PDF document, extracting the same structured record and approving it after validation.
@@ -95,4 +104,5 @@ The live agent also successfully processed the included fictional FORM-001 as bo
 - A production system would require OCR, security review, privacy protections, accessibility testing, integration with approved databases, and much larger validation datasets.
 - The agent should remain human-in-the-loop for ambiguous records.
 - A production deployment would need an approved state-database interface or import specification before automating final submission.
+- A hosted classroom demo should use fictional data, restrict or disable live API mode unless a secure secret store is configured, and add authentication before any sensitive deployment.
 
